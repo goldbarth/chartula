@@ -1,6 +1,7 @@
 # Keeps the pinned inputs moving: packages.lock.json for NuGet, commit SHAs for
-# actions. Minor and patch updates arrive as one pull request per ecosystem, so
-# the weekly batch is one CI run to read rather than a dozen.
+# actions, global.json for the SDK. dependabot-locks.yml completes the lock files.
+# Minor and patch updates arrive as one pull request per ecosystem, so the weekly
+# batch is a few CI runs to read rather than a dozen.
 #
 # Test tooling is grouped across all update types, majors included: it never
 # ships to users, the three test projects pin it separately, and ungrouped each
@@ -20,6 +21,22 @@ updates:
           - "coverlet*"
       nuget-minor-and-patch:
         update-types: [minor, patch]
+        # Without this the test tooling arrives in both groups.
+        exclude-patterns:
+          - "xunit*"
+          - "Microsoft.NET.Test.Sdk"
+          - "coverlet*"
+
+  # The SDK decides the runtime inside the released binaries, so a stale pin ships a
+  # runtime without its security fixes and without support for newer systems: 10.0.11
+  # aborted on distributions with OpenSSL 4. A new major is a decision, not an update.
+  - package-ecosystem: dotnet-sdk
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
