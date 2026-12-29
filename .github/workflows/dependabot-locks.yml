@@ -1,0 +1,57 @@
+name: Dependabot lock files
+
+# Dependabot rewrites packages.lock.json only in projects that reference the updated
+# package themselves. A project that gets it through a ProjectReference keeps the old
+# entry, and so does every project when global.json moves, so the locked restore in CI
+# fails with NU1004. This regenerates the lock files on Dependabot's pull requests.
+on:
+  pull_request:
+    paths:
+      - global.json
+      - '**/*.csproj'
+      - '**/packages.lock.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependabot-locks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regenerate:
+    # The author and the actor: a person pushing to Dependabot's branch does it themselves.
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the lock files
+      actions: write # start CI on the pushed commit
+    steps:
+      # The token is handed to the push alone, not left in the checkout for the restore.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+      - run: dotnet restore Chartula.slnx --force-evaluate
+      # "[dependabot skip]" lets Dependabot still rebase the branch over this commit.
+      # A push made with GITHUB_TOKEN starts no workflow, a dispatch does, so CI is
+      # dispatched: its checks land on the new commit, where the ruleset expects them.
+      - name: Push the lock files and start CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          git add -- '*packages.lock.json'
+          if git diff --cached --quiet; then
+            echo "The lock files are already complete."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'build(deps): regenerate the lock files [dependabot skip]'
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/$HEAD_REF"
+          gh workflow run ci.yml --ref "$HEAD_REF"

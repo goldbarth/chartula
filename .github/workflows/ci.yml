@@ -6,6 +6,8 @@ on:
   pull_request:
   # The release workflow runs the same checks on the tagged commit before it builds.
   workflow_call:
+  # dependabot-locks.yml starts it on the lock files it pushes.
+  workflow_dispatch:
 
 permissions:
   contents: read
