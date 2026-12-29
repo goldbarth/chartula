@@ -88,9 +88,9 @@ The description is what the model reads to word the entry, so what it says can e
 
 ## Project setup
 
-You need git and the [.NET 10 SDK](https://dotnet.microsoft.com/download), in exactly the version `global.json` names (`10.0.111` today).
+You need git and the [.NET 10 SDK](https://dotnet.microsoft.com/download), in exactly the version `global.json` names.
 The pin is exact because the SDK decides the version of a package the release build needs (`Microsoft.NET.ILLink.Tasks`), and a locked restore fails when that drifts from `packages.lock.json`.
-With the official install script, for example: `./dotnet-install.sh --version 10.0.111`.
+With the official install script, for example: `./dotnet-install.sh --jsonfile global.json`.
 
 ```bash
 dotnet restore Chartula.slnx
@@ -98,6 +98,7 @@ dotnet restore Chartula.slnx
 
 Every project has a `packages.lock.json`, and CI restores with `--locked-mode`, so a build uses exactly the package versions recorded there.
 When you add or update a package, the next `dotnet restore Chartula.slnx` rewrites the lock files of the projects it changes; commit them with the change.
+On Dependabot's pull requests a workflow does this, so they need no manual lock file commit.
 Check before you push that a locked restore still passes, as CI runs it:
 
 ```bash
